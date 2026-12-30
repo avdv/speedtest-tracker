@@ -6,7 +6,8 @@ use axum::{
     extract::{Query, State},
     response::IntoResponse,
 };
-use chrono::{NaiveDateTime, Utc};
+use chrono::NaiveDateTime;
+use jiff::tz::TimeZone;
 use serde::Deserialize;
 use std::env;
 use std::str::FromStr;
@@ -70,12 +71,12 @@ fn get_next_scheduled_test() -> Option<NaiveDateTime> {
         }
     };
 
-    // Get the next run time and convert to NaiveDateTime
-    schedule
-        .upcoming(Utc)
-        .take(1)
-        .next()
-        .map(|next| next.naive_utc())
+    // Get the next run time and convert to a naive UTC chrono datetime
+    schedule.upcoming(TimeZone::UTC).next().and_then(|next| {
+        let ts = next.timestamp();
+        chrono::DateTime::from_timestamp(ts.as_second(), ts.subsec_nanosecond() as u32)
+            .map(|dt| dt.naive_utc())
+    })
 }
 
 pub async fn home_dashboard(
