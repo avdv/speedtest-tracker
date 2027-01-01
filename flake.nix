@@ -2,14 +2,19 @@
   description = "Speedtest Tracker — Rust development shell";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     flake-utils = {
-      url = "github:numtide/flake-utils";
       inputs.systems.follows = "systems";
+      url = "github:numtide/flake-utils";
     };
-    fenix.url = "github:nix-community/fenix";
-    fenix.inputs.nixpkgs.follows = "nixpkgs";
-    git-hooks.url = "github:cachix/git-hooks.nix";
+    fenix = {
+      inputs.nixpkgs.follows = "nixpkgs";
+      url = "github:nix-community/fenix";
+    };
+    git-hooks = {
+      inputs.nixpkgs.follows = "nixpkgs";
+      url = "github:cachix/git-hooks.nix";
+    };
     systems.url = "github:nix-systems/default";
     treefmt-nix = {
       inputs.nixpkgs.follows = "nixpkgs";
@@ -35,6 +40,15 @@
 
         lib = pkgs.lib;
         rustDefault = fx.stable.toolchain;
+
+        # nixpkgs' cargoSetupHook (used by git-hooks.nix when cargoDeps is set) enables
+        # cargoUseSystemLibs, which sets LIBSQLITE3_SYS_USE_PKG_CONFIG=1. libsqlite3-sys
+        # then links against the system sqlite3 instead of building the bundled copy, so
+        # the pre-commit check derivation needs pkg-config and sqlite3 in its inputs.
+        rustNativeDeps = [
+          pkgs.pkg-config
+          pkgs.sqlite
+        ];
 
         hostTriple = pkgs.stdenv.hostPlatform.config;
 
@@ -241,6 +255,7 @@
               actionlint.enable = true;
               clippy = {
                 enable = true;
+                extraPackages = rustNativeDeps;
                 settings = {
                   allFeatures = true;
                   denyWarnings = true;
