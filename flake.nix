@@ -41,6 +41,15 @@
         lib = pkgs.lib;
         rustDefault = fx.stable.toolchain;
 
+        # nixpkgs' cargoSetupHook (used by git-hooks.nix when cargoDeps is set) enables
+        # cargoUseSystemLibs, which sets LIBSQLITE3_SYS_USE_PKG_CONFIG=1. libsqlite3-sys
+        # then links against the system sqlite3 instead of building the bundled copy, so
+        # the pre-commit check derivation needs pkg-config and sqlite3 in its inputs.
+        rustNativeDeps = [
+          pkgs.pkg-config
+          pkgs.sqlite
+        ];
+
         hostTriple = pkgs.stdenv.hostPlatform.config;
 
         # Collect fenix targets (keys) as a list
@@ -246,6 +255,7 @@
               actionlint.enable = true;
               clippy = {
                 enable = true;
+                extraPackages = rustNativeDeps;
                 settings = {
                   allFeatures = true;
                   denyWarnings = true;
